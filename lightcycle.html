@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Light Cycle Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade cabinet at night — electric, tight, confident
+   IDEA: a glowing grid arena set in a black cabinet bezel
+   PICTURE: the live arena itself, full width, cycles leaving neon walls
+   COLOUR and TYPE: void black, player cyan, rivals amber/crimson/volt; Orbitron display + Rajdhani
+   LAYOUT: title + level chips, HUD strip, arena, controls hint / touch pad */
+:root{color-scheme:dark;--bg:#04060b;--ink:#dcf7ff;--dim:#7d9aab;--cy:#34e6ff;--line:#12384b;--panel:#08121b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#0c2a3d 0%,var(--bg) 62%) fixed;color:var(--ink);font:17px/1.5 Rajdhani,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:clamp(14px,3vw,30px) max(3vw,10px) 40px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:14px}
+h1{font:800 clamp(26px,4.6vw,42px)/1.05 Orbitron,sans-serif;margin:0;color:#fff;text-shadow:0 0 18px rgba(52,230,255,.6)}
+.sub{color:var(--dim);margin:4px 0 0;font-size:16px}
+.levels{display:flex;gap:8px;flex-wrap:wrap}
+.lv{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:48px;min-width:92px;cursor:pointer;text-align:left;font:inherit;line-height:1.15}
+.lv b{display:block;font:600 15px Orbitron,sans-serif;letter-spacing:.02em}
+.lv small{color:var(--dim);font-size:13px}
+.lv.on{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy),0 0 18px rgba(52,230,255,.35)}
+.lv:disabled{opacity:.4;cursor:not-allowed}
+.lv:focus-visible,.btn:focus-visible,.pad button:focus-visible,.mute:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.cab{background:linear-gradient(#0d1822,#050a10);border:1px solid #1a3346;border-radius:18px;padding:clamp(8px,1.6vw,16px);box-shadow:0 30px 80px -30px rgba(52,230,255,.25),inset 0 1px 0 rgba(255,255,255,.06)}
+.hud{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:2px 6px 10px;font-weight:600}
+.hud span{color:var(--dim);font-weight:500;margin-right:6px}
+.hud .grow{flex:1}
+.dots i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;box-shadow:0 0 8px currentColor}
+.dots i.out{opacity:.18;box-shadow:none}
+.mute{appearance:none;background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;min-height:36px;padding:0 12px;font:inherit;cursor:pointer}
+.screen{position:relative;border-radius:10px;overflow:hidden;border:1px solid #0f2b3b;touch-action:none}
+canvas{display:block;width:100%;height:auto;background:#02060b}
+.ov{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(2,6,12,.66);backdrop-filter:blur(2px);text-align:center;transition:opacity .2s}
+.ov.hide{opacity:0;pointer-events:none}
+.ov.clear{background:transparent;backdrop-filter:none}
+.ov h2{font:800 clamp(24px,5vw,46px)/1.05 Orbitron,sans-serif;margin:0 0 8px;color:#fff;text-shadow:0 0 22px var(--glow,rgba(52,230,255,.7))}
+.ov p{margin:0 auto 18px;max-width:46ch;color:#b9d4e1;font-size:clamp(15px,2.2vw,18px)}
+.ov .big{font:800 clamp(60px,14vw,130px)/1 Orbitron,sans-serif;color:#fff;text-shadow:0 0 30px var(--cy)}
+.acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--cy);background:rgba(52,230,255,.12);color:#fff;border-radius:10px;min-height:46px;padding:0 20px;font:600 15px Orbitron,sans-serif;cursor:pointer}
+.btn:hover{background:rgba(52,230,255,.25)}
+.btn.ghost{border-color:#2b4d61;background:transparent;color:var(--ink)}
+.help{display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--dim);font-size:15px;padding:12px 6px 0}
+kbd{font:600 13px Rajdhani,sans-serif;border:1px solid #2b4d61;border-bottom-width:2px;border-radius:5px;padding:0 6px;color:var(--ink)}
+.pad{display:none;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,56px);gap:8px;justify-content:center;margin-top:14px}
+.pad button{appearance:none;border:1px solid #24465a;background:var(--panel);color:var(--cy);border-radius:12px;font:700 24px Rajdhani,sans-serif;touch-action:manipulation}
+.pad button:active{background:#0f2a3a}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+@media (pointer:coarse){.pad{display:grid}}
+@media(max-width:600px){.lv{min-width:0;flex:1}.levels{width:100%}.hud{gap:4px 14px;font-size:15px}}
+@media (prefers-reduced-motion:reduce){.ov{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Light Cycle Arena</h1>
+      <p class="sub">Box in your rivals before they box in you. Touch any light wall and you're derezzed.</p>
+    </div>
+    <nav class="levels" id="levels" aria-label="Levels"></nav>
+  </header>
+
+  <section class="cab">
+    <div class="hud">
+      <div><span>Level</span><b id="hLevel">1 vs 1</b></div>
+      <div class="dots"><span>Rivals</span><b id="hRivals"></b></div>
+      <div><span>Time</span><b id="hTime">0:00</b></div>
+      <div class="grow"></div>
+      <button class="mute" id="mute" aria-pressed="false">Sound on</button>
+    </div>
+    <div class="screen" id="screen">
+      <canvas id="game" aria-label="Light cycle arena"></canvas>
+      <div class="ov" id="ov" aria-live="polite"></div>
+    </div>
+    <div class="pad" id="pad">
+      <button class="u" data-d="3" aria-label="Up">▲</button>
+      <button class="l" data-d="2" aria-label="Left">◀</button>
+      <button class="d" data-d="1" aria-label="Down">▼</button>
+      <button class="r" data-d="0" aria-label="Right">▶</button>
+    </div>
+    <div class="help">
+      <div><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to steer · swipe on touch screens</div>
+      <div><kbd>Space</kbd> start / pause</div>
+      <div><kbd>R</kbd> restart level</div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const COLS=72,ROWS=48,CELL=12,W=COLS*CELL,H=ROWS*CELL,LIMIT=260;
+const DX=[1,0,-1,0],DY=[0,1,0,-1];
+const LEVELS=[
+  {n:1,label:'1 vs 1',speed:13,aggr:.55,noise:4},
+  {n:2,label:'2 vs 1',speed:14,aggr:.85,noise:3},
+  {n:3,label:'3 vs 1',speed:15,aggr:1.1,noise:2}
+];
+const RIDERS=[{name:'You',c:'#34e6ff'},{name:'Amber',c:'#ff8a1f'},{name:'Crimson',c:'#ff3d6e'},{name:'Volt',c:'#d6ff3f'}];
+
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+cv.width=W;cv.height=H;
+const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
+const bgC=mk(),trC=mk(),bg=bgC.getContext('2d'),tr=trC.getContext('2d');
+const ov=document.getElementById('ov'),$=id=>document.getElementById(id);
+
+// arena floor
+bg.fillStyle='#02060b';bg.fillRect(0,0,W,H);
+const g=bg.createRadialGradient(W/2,H/2,40,W/2,H/2,W*.7);
+g.addColorStop(0,'rgba(20,70,100,.35)');g.addColorStop(1,'rgba(0,0,0,0)');
+bg.fillStyle=g;bg.fillRect(0,0,W,H);
+for(let x=0;x<=COLS;x++){bg.fillStyle=x%6?'rgba(40,110,150,.10)':'rgba(52,200,255,.22)';bg.fillRect(x*CELL,0,1,H)}
+for(let y=0;y<=ROWS;y++){bg.fillStyle=y%6?'rgba(40,110,150,.10)':'rgba(52,200,255,.22)';bg.fillRect(0,y*CELL,W,1)}
+bg.strokeStyle='rgba(52,230,255,.7)';bg.lineWidth=3;bg.strokeRect(1.5,1.5,W-3,H-3);
+
+let grid=new Int8Array(COLS*ROWS);
+const seen=new Int32Array(COLS*ROWS);let stamp=0;
+let bikes=[],state='ready',level=0,acc=0,last=0,time=0,parts=[],derez=[],countT=0,endT=0,shake=0,outcome=null,lastCount=0;
+let store={reached:1,wins:[0,0,0],best:[0,0,0],muted:false};
+try{const s=JSON.parse(localStorage.getItem('lc-arena-v1'));if(s)store=Object.assign(store,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('lc-arena-v1',JSON.stringify(store))}catch(e){}};
+
+// ---------- sound ----------
+let ac=null;
+function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,dur,type='square',vol=.06,slide=0,delay=0){
+  if(!ac||store.muted)return;
+  const t=ac.currentTime+delay,o=ac.createOscillator(),gn=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),t+dur);
+  gn.gain.setValueAtTime(vol,t);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+dur+.02);
+}
+function noise(dur,vol=.15){
+  if(!ac||store.muted)return;
+  const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;
+  const s=ac.createBufferSource(),gn=ac.createGain();gn.gain.value=vol;s.buffer=b;s.connect(gn).connect(ac.destination);s.start();
+}
+const sfx={
+  count:()=>tone(440,.12,'square',.05),
+  go:()=>tone(880,.25,'square',.06),
+  turn:()=>tone(220,.04,'triangle',.025),
+  derez:()=>{noise(.35,.12);tone(600,.4,'sawtooth',.05,.2)},
+  crash:()=>{noise(.7,.22);tone(300,.6,'sawtooth',.07,.1)},
+  win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.18,'square',.05,0,i*.1))
+};
+
+// ---------- level setup ----------
+function setup(li){
+  level=li;grid.fill(0);parts=[];derez=[];time=0;acc=0;shake=0;outcome=null;
+  const n=LEVELS[li].n,my=ROWS>>1;
+  bikes=[{id:0,x:6,y:my,dir:0,alive:true,q:[],path:[]}];
+  for(let i=0;i<n;i++){
+    const y=Math.round(ROWS*(i+1)/(n+1));
+    bikes.push({id:i+1,x:COLS-7,y,dir:2,alive:true,path:[],lead:3+i*5});
+  }
+  for(const b of bikes){b.c=RIDERS[b.id].c;b.name=RIDERS[b.id].name;grid[b.y*COLS+b.x]=b.id+1;b.path.push([b.x,b.y])}
+  redrawTrails();renderLevels();hud();
+}
+function show(html,cls=''){ov.className='ov '+cls;ov.innerHTML=html}
+function ready(li){
+  setup(li);state='ready';
+  const L=LEVELS[li];
+  show(`<div><h2>Level ${li+1} · ${L.label}</h2>
+    <p>${L.n===1?'Face one rival rider.':`${L.n} rival riders are hunting you.`} Last cycle running wins. Crash into any light wall, including your own or the arena edge, and the round is over.</p>
+    <div class="acts"><button class="btn" data-a="start">Start (Space)</button></div></div>`);
+}
+function start(){audio();state='count';countT=3;lastCount=0;show('<div class="big">3</div>','clear')}
+
+// ---------- trails ----------
+function seg(ctx2,a,b,c){
+  const x0=Math.min(a[0],b[0])*CELL,y0=Math.min(a[1],b[1])*CELL,x1=(Math.max(a[0],b[0])+1)*CELL,y1=(Math.max(a[1],b[1])+1)*CELL;
+  ctx2.fillStyle=c;ctx2.globalAlpha=.16;ctx2.fillRect(x0-3,y0-3,x1-x0+6,y1-y0+6);
+  ctx2.globalAlpha=1;ctx2.fillRect(x0+2,y0+2,x1-x0-4,y1-y0-4);
+  ctx2.fillStyle='rgba(255,255,255,.6)';ctx2.fillRect(x0+4.5,y0+4.5,x1-x0-9,y1-y0-9);
+}
+function redrawTrails(){
+  tr.clearRect(0,0,W,H);
+  for(const b of bikes){if(b.gone)continue;for(let i=1;i<b.path.length;i++)seg(tr,b.path[i-1],b.path[i],b.c)}
+}
+
+// ---------- AI ----------
+const blocked=(x,y)=>x<0||y<0||x>=COLS||y>=ROWS||grid[y*COLS+x]!==0;
+function flood(sx,sy){
+  stamp++;const st=[sy*COLS+sx];seen[st[0]]=stamp;let n=0;
+  while(st.length&&n<LIMIT){
+    const k=st.pop();n++;const x=k%COLS,y=(k/COLS)|0;
+    for(let d=0;d<4;d++){
+      const nx=x+DX[d],ny=y+DY[d];if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;
+      const j=ny*COLS+nx;if(grid[j]||seen[j]===stamp)continue;seen[j]=stamp;st.push(j);
+    }
+  }
+  return n;
+}
+function think(b){
+  const L=LEVELS[level],p=bikes[0];
+  const tx=p.x+DX[p.dir]*b.lead,ty=p.y+DY[p.dir]*b.lead;
+  let best=b.dir,bs=-1e9;
+  for(const d of [b.dir,(b.dir+3)%4,(b.dir+1)%4]){
+    const nx=b.x+DX[d],ny=b.y+DY[d];let s;
+    if(blocked(nx,ny))s=-1e6;
+    else{
+      s=flood(nx,ny)*4;
+      for(const o of bikes)if(o!==b&&o.alive&&Math.abs(o.x-nx)+Math.abs(o.y-ny)===1)s-=50;
+      s-=(Math.abs(nx-tx)+Math.abs(ny-ty))*L.aggr;
+      if(d===b.dir)s+=3;
+      s+=Math.random()*L.noise;
+    }
+    if(s>bs){bs=s;best=d}
+  }
+  return best;
+}
+
+// ---------- game tick ----------
+function cause(b){
+  if(b.nx<0||b.ny<0||b.nx>=COLS||b.ny>=ROWS)return 'the arena wall';
+  const o=grid[b.ny*COLS+b.nx]-1;
+  if(o===b.id)return 'your own light wall';
+  return o===0?'your light wall':`${RIDERS[o].name}'s light wall`;
+}
+function tick(){
+  time+=1/LEVELS[level].speed;
+  const p=bikes[0];if(p.q.length)p.dir=p.q.shift();
+  for(const b of bikes)if(b.alive&&b.id)b.dir=think(b);
+  const live=bikes.filter(b=>b.alive);
+  for(const b of live){b.nx=b.x+DX[b.dir];b.ny=b.y+DY[b.dir];b.dead=blocked(b.nx,b.ny);if(b.dead)b.why=cause(b)}
+  for(const a of live)for(const b of live)if(a!==b&&a.nx===b.nx&&a.ny===b.ny){a.dead=b.dead=true;a.why=b.why='a head-on collision'}
+  for(const b of live){
+    if(b.dead){crash(b);continue}
+    const prev=[b.x,b.y];b.x=b.nx;b.y=b.ny;grid[b.y*COLS+b.x]=b.id+1;b.path.push([b.x,b.y]);seg(tr,prev,[b.x,b.y],b.c);
+  }
+  if(!p.alive){state='ending';endT=1.1;outcome='lost'}
+  else if(bikes.every(b=>!b.id||!b.alive)){state='ending';endT=.8;outcome='won';sfx.win()}
+  hud();
+}
+function burst(b,n){
+  const cx=(b.x+.5)*CELL,cy=(b.y+.5)*CELL;
+  for(let i=0;i<n;i++){const a=Math.random()*6.283,v=40+Math.random()*260;parts.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,s:2+Math.random()*4,c:Math.random()<.3?'#fff':b.c})}
+}
+function crash(b){
+  b.alive=false;
+  if(b.id===0){burst(b,140);shake=1;sfx.crash();return}
+  burst(b,80);sfx.derez();
+  derez.push({cells:b.path.slice(),c:b.c,t:1});
+  for(const [x,y] of b.path)if(grid[y*COLS+x]===b.id+1)grid[y*COLS+x]=0;
+  b.gone=true;redrawTrails();
+}
+function finish(){
+  const L=LEVELS[level],t=fmt(time);
+  if(outcome==='lost'){
+    state='lost';const why=bikes[0].why||'a light wall';
+    show(`<div><h2 style="--glow:rgba(255,61,110,.8)">Derezzed</h2>
+      <p>You hit ${why} after ${t}. ${bikes.filter(b=>b.id&&!b.alive).length} of ${L.n} rival${L.n>1?'s':''} down.</p>
+      <div class="acts"><button class="btn" data-a="retry">Retry level (Space)</button>${level>0?'<button class="btn ghost" data-a="first">Back to 1 vs 1</button>':''}</div></div>`);
+    return;
+  }
+  store.wins[level]++;
+  if(!store.best[level]||time<store.best[level])store.best[level]=+time.toFixed(1);
+  store.reached=Math.max(store.reached,Math.min(3,level+2));save();renderLevels();
+  if(level===2){
+    state='champ';
+    show(`<div><h2>Grid champion</h2><p>You outlasted all three rivals in ${t}. The arena is yours. Run it again?</p>
+      <div class="acts"><button class="btn" data-a="first">Play again from 1 vs 1</button><button class="btn ghost" data-a="retry">Replay 3 vs 1</button></div></div>`);
+  }else{
+    state='won';
+    show(`<div><h2>Level cleared</h2><p>You outlasted ${L.n} rival${L.n>1?'s':''} in ${t}. Next up: ${LEVELS[level+1].label}.</p>
+      <div class="acts"><button class="btn" data-a="next">Next: ${LEVELS[level+1].label} (Space)</button><button class="btn ghost" data-a="retry">Replay this level</button></div></div>`);
+  }
+}
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+
+// ---------- HUD & levels ----------
+function hud(){
+  $('hLevel').textContent=LEVELS[level].label;
+  $('hRivals').innerHTML=bikes.filter(b=>b.id).map(b=>`<i class="${b.alive?'':'out'}" style="color:${b.c};background:${b.c}" title="${b.name}"></i>`).join('');
+  $('hTime').textContent=fmt(time);
+}
+function renderLevels(){
+  $('levels').innerHTML=LEVELS.map((L,i)=>{
+    const locked=i+1>store.reached;
+    const note=locked?'Locked':store.wins[i]?`Cleared ×${store.wins[i]} · best ${fmt(store.best[i])}`:'Not cleared';
+    return `<button class="lv ${i===level?'on':''}" data-lv="${i}" ${locked?'disabled':''}><b>${L.label}</b><small>${note}</small></button>`;
+  }).join('');
+}
+function pause(){if(state==='play'||state==='count'){state='paused';show(`<div><h2>Paused</h2><div class="acts"><button class="btn" data-a="resume">Resume (Space)</button><button class="btn ghost" data-a="retry">Restart level</button></div></div>`)}}
+function resume(){audio();start()}
+
+// ---------- input ----------
+function steer(d){
+  const p=bikes[0];if(!p||!p.alive)return;
+  if(state==='ready'){start()}
+  if(state!=='play'&&state!=='count')return;
+  const ref=p.q.length?p.q[p.q.length-1]:p.dir;
+  if(d===ref||(d+2)%4===ref)return;
+  if(p.q.length<3){p.q.push(d);sfx.turn()}
+}
+function primary(){
+  audio();
+  if(state==='ready')start();
+  else if(state==='play'||state==='count')pause();
+  else if(state==='paused')resume();
+  else if(state==='lost')retry();
+  else if(state==='won')ready(level+1);
+  else if(state==='champ')ready(0);
+}
+function retry(){ready(level);start()}
+const KEYS={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3};
+addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('button')&&(e.key===' '||e.key==='Enter')){e.preventDefault();primary();return}
+  if(e.key in KEYS){e.preventDefault();audio();steer(KEYS[e.key])}
+  else if(e.key===' '||e.key==='Enter'||e.key==='p'||e.key==='P'){e.preventDefault();primary()}
+  else if(e.key==='r'||e.key==='R'){retry()}
+  else if(e.key==='m'||e.key==='M'){toggleMute()}
+});
+ov.addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;audio();
+  if(a==='start')start();else if(a==='retry')retry();else if(a==='next')ready(level+1);else if(a==='first')ready(0);else if(a==='resume')resume();
+});
+$('levels').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(b&&!b.disabled){audio();ready(+b.dataset.lv)}});
+$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-d]');if(b){e.preventDefault();audio();steer(+b.dataset.d)}});
+let sw=null;
+$('screen').addEventListener('touchstart',e=>{const t=e.touches[0];sw={x:t.clientX,y:t.clientY}},{passive:true});
+$('screen').addEventListener('touchmove',e=>{
+  if(!sw)return;const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>24){audio();steer(Math.abs(dx)>Math.abs(dy)?(dx>0?0:2):(dy>0?1:3));sw={x:t.clientX,y:t.clientY}}
+  e.preventDefault();
+},{passive:false});
+function toggleMute(){store.muted=!store.muted;save();$('mute').textContent=store.muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',store.muted)}
+$('mute').addEventListener('click',toggleMute);
+$('mute').textContent=store.muted?'Sound off':'Sound on';
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+
+// ---------- render loop ----------
+function draw(dt){
+  ctx.save();
+  if(shake>0){ctx.translate((Math.random()-.5)*10*shake,(Math.random()-.5)*10*shake);shake=Math.max(0,shake-dt*2.5)}
+  ctx.drawImage(bgC,0,0);ctx.drawImage(trC,0,0);
+  for(const d of derez){
+    ctx.globalAlpha=d.t*d.t;ctx.fillStyle=d.c;
+    for(const [x,y] of d.cells)ctx.fillRect(x*CELL+2,y*CELL+2,CELL-4,CELL-4);
+    d.t-=dt*1.4;
+  }
+  derez=derez.filter(d=>d.t>0);ctx.globalAlpha=1;
+  for(const b of bikes){
+    if(!b.alive)continue;
+    ctx.save();ctx.translate((b.x+.5)*CELL,(b.y+.5)*CELL);ctx.rotate(b.dir*Math.PI/2);
+    ctx.shadowColor=b.c;ctx.shadowBlur=18;ctx.fillStyle=b.c;
+    ctx.fillRect(-CELL*1.1,-CELL*.45,CELL*1.75,CELL*.9);
+    ctx.shadowBlur=0;ctx.fillStyle='#02060b';ctx.fillRect(-CELL*.7,-CELL*.2,CELL*.6,CELL*.4);
+    ctx.fillStyle='#fff';ctx.fillRect(CELL*.15,-CELL*.22,CELL*.45,CELL*.44);
+    ctx.restore();
+  }
+  for(const p of parts){
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt*1.3;
+    ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s);
+  }
+  parts=parts.filter(p=>p.life>0);
+  ctx.restore();ctx.globalAlpha=1;
+}
+function frame(ts){
+  const dt=Math.min(.05,last?(ts-last)/1000:0);last=ts;
+  if(state==='count'){
+    countT-=dt;const c=Math.ceil(countT);
+    if(c!==lastCount&&c>0){lastCount=c;ov.querySelector('.big').textContent=c;sfx.count()}
+    if(countT<=0){state='play';acc=0;show('','hide');sfx.go()}
+  }else if(state==='play'){
+    acc+=dt;const step=1/LEVELS[level].speed;
+    while(acc>=step&&state==='play'){acc-=step;tick()}
+  }else if(state==='ending'){
+    endT-=dt;if(endT<=0)finish();
+  }
+  draw(dt);
+  requestAnimationFrame(frame);
+}
+ready(Math.min(store.reached-1,0));
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
