@@ -120,8 +120,14 @@ const ZN=['Freezer','Cooler','Dry goods'],ZC=['#1c7fd6','#0b8a72','#b86a00'],ZX=
 
 /* ---------- sound: everything is synthesised, no files ---------- */
 const snd={on:store.get('mute')!=='1',ctx:null,bpm:104,step:0,next:0,playing:false,
- init(){if(this.ctx){this.ctx.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-  const c=this.ctx=new C();this.master=c.createGain();this.master.connect(c.destination);
+ /* phones: use the media channel so an iPhone's silent switch does not mute the game, and wake audio the phone has paused */
+ wake(){try{if(navigator.audioSession)navigator.audioSession.type='playback';else if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){
+   if(!this.quiet){const n=8000,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);
+    const a=this.quiet=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','')}
+   if(this.quiet.paused)this.quiet.play().catch(()=>{})}}catch{}
+  if(this.ctx&&this.ctx.state!=='running')this.ctx.resume().catch(()=>{})},
+ init(){this.wake();if(this.ctx)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  const c=this.ctx=new C();this.master=c.createGain();this.master.connect(c.destination);if(c.state!=='running')c.resume().catch(()=>{});
   this.music=c.createGain();this.music.gain.value=this.on?.5:0;this.music.connect(this.master);this.rig(c);
   this.sfx=c.createGain();this.sfx.gain.value=.7;this.sfx.connect(this.master);
   const b=this.noise=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
@@ -432,7 +438,8 @@ addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)retur
 const ray=new T.Raycaster();$('view').addEventListener('pointerdown',e=>{if(G.state!=='play')return;ray.setFromCamera(new T.Vector2(e.clientX/W*2-1,1-e.clientY/H*2),cam);
  let bi,bd=1.1;for(const it of G.items){const d=ray.ray.distanceToPoint(v3.copy(it.o.position).setY(BY+.9));if(d<bd&&it.o.position.x<X0-.5){bd=d;bi=it}}if(bi){G.sel=bi;return}
  const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),v3);if(p&&p.y>1.3&&p.y<4.8)ZX.forEach((x,i)=>{if(Math.abs(p.x-x)<1.8)send(i)})});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause(true);snd.quiet?.pause()}});
+for(const e of['touchend','pointerup','keydown'])addEventListener(e,()=>{if(snd.ctx)snd.wake()},{capture:true,passive:true});
 title();$('start').disabled=false;$('start').textContent='Start loading';
 let last=performance.now();const dbg={G,step,send,lead,level,render:()=>R.render(S,cam),stop:false,info:()=>R.info.render};dbg.snd=snd;window.ccr=dbg;
 requestAnimationFrame(function loop(n){if(!dbg.stop){const dt=Math.min(.05,(n-last)/1000);last=n;step(dt);R.render(S,cam)}requestAnimationFrame(loop)});
