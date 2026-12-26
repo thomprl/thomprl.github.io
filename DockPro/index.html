@@ -395,12 +395,16 @@ const RUSH=500;
 function unrush(it){it.bars?.forEach(b=>{it.o.remove(b);b.material.dispose()});it.bars=null}
 const lead=()=>G.items.includes(G.sel)?G.sel:G.items.find(i=>i.o.position.x<X0-.9);
 function send(z){if(G.state!=='play')return;const it=lead();const b=document.querySelector(`#keys [data-z="${z}"]`);b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110);if(!it||(z===3&&$('rej').hidden))return;
- G.items.splice(G.items.indexOf(it),1);G.sel=null;it.o.remove(it.t);unrush(it);if(it.glow)it.o.remove(it.glow);toss=1;snd.fx('toss');
+ G.items.splice(G.items.indexOf(it),1);G.sel=null;it.o.remove(it.t);unrush(it);if(it.glow)it.o.remove(it.glow);snd.fx('toss');
  const right=it.dmg?z===3:z===it.p[1],from=it.o.position.clone();let to,sc=1;
  if(z===3)to=new T.Vector3(X1-1.15,.3,BZ);else if(right){const n=racks[z].length,c=n%4,r=(n/4|0)%3,l=n/12|0;sc=it.p.shelf;to=new T.Vector3(ZX[z]-1.26+c*.84,1.42+r*.86,l?-.85:-1.75);racks[z].push(it.o);it.cell=n}else to=new T.Vector3(ZX[z],2.2,-.2);
- G.fly.push({it,from,to,sc,t:0,right,z,gain:0});
+ const f={it,from,to,sc,t:0,right,z,gain:0,carry:0};G.fly.push(f);
+ /* the worker runs this case to its door; if he is still out with the last one, he tosses that and catches this */
+ if(G.run?.f.carry!==null&&G.run)letGo(G.run.f);
+ const door=z===3?-6.6:ZX[z],go=Math.abs(door-D.position.x);G.run={f,from:D.position.x,to:door,t:0,dur:clamp(go/30,.2,.36)};
  if(right){const early=clamp((from.x-X1)/(X0-X1),0,1);G.streak++;G.best=Math.max(G.best,G.streak);G.ok++;const pts=Math.round((100+100*early)*mult()/10)*10+(it.rush?RUSH:0);G.score+=pts;G.fly.at(-1).gain=pts;G.fly.at(-1).rush=it.rush||it.gold;if(it.gold){G.lives=Math.min(5,G.lives+1);snd.fx('claim');say('You won back a claim',true)}else if(it.rush){snd.fx('rush');say('Rush bonus +'+RUSH,true)}else if(G.streak%10===0)say(G.streak+' in a row',true)}
  hud()}
+const letGo=f=>{f.carry=null;f.from=f.it.o.position.clone();f.s0=.8;f.t=0;toss=1};
 const mult=()=>Math.min(5,1+(G.streak/5|0));
 function claim(it,why){G.streak=0;G.bad++;G.lives--;G.miss.set(it.nm,it.dmg?'Reject bin':ZN[it.p[1]]);snd.fx('bad');say(why);hud();if(G.lives<=0)over()}
 let tt;function say(s,good){const t=$('toast');t.textContent=s;t.className='on'+(good?' good':'');clearTimeout(tt);tt=setTimeout(()=>t.className=good?'good':'',good?1100:2200)}
@@ -408,7 +412,7 @@ const v3=new T.Vector3();
 function pop(p,s,bad){v3.copy(p).project(cam);const e=document.createElement('div');e.className='pop'+(bad?' bad':'');e.textContent=s;e.style.left=(v3.x+1)/2*W+'px';e.style.top=(1-v3.y)/2*H+'px';document.body.append(e);setTimeout(()=>e.remove(),900)}
 const where=it=>it.nm+(/s$/.test(it.p[0])?' go':' goes')+' in '+(it.dmg?'the reject bin':['the freezer','the cooler','dry goods'][it.p[1]]);
 function hud(){$('score').textContent=G.score.toLocaleString();$('streak').textContent='x'+mult();$('lives').innerHTML=Array.from({length:5},(_,i)=>`<i class="${i<G.lives?'':'x'}"></i>`).join('');$('lives').setAttribute('aria-label',G.lives+' of 5');document.querySelector('#bar i').style.width=100*G.done/G.quota+'%'}
-function clearLoad(){for(const r of racks){r.forEach(o=>o.removeFromParent());r.length=0}for(const i of G.items)S.remove(i.o);for(const f of G.fly)f.it.o.removeFromParent();G.items=[];G.fly=[]}
+function clearLoad(){for(const r of racks){r.forEach(o=>o.removeFromParent());r.length=0}for(const i of G.items)S.remove(i.o);for(const f of G.fly)f.it.o.removeFromParent();G.items=[];G.fly=[];G.run=null}
 const REPLAYS=3;
 function level(n,again){if(!again)G.tries=REPLAYS;G.base=G.score;G.baseLives=G.lives;clearLoad();bag=[];Object.assign(G,{state:'arrive',level:n,spawned:0,done:0,ok:0,bad:0,best:0,quota:Math.min(40,12+n*3),gap:0,truckX:46,door:0,t:0,sel:null,golds:0,lastGold:-99});G.miss.clear();
  G.v=1.55*G.mult*1.16**(n-1);snd.bpm=Math.min(148,115+n*3);snd.playing=true;$('title').hidden=$('card').hidden=true;$('hud').hidden=$('pad').hidden=false;$('rej').hidden=n<3;$('rname').textContent=RUNS[(n-1)%RUNS.length];$('tname').textContent='Truck '+n;$('now').textContent='Truck arriving';$('now').className='';snd.fx('engine');hud();frame();
@@ -443,15 +447,18 @@ function step(dt){G.t+=dt;const st=G.state,run=st==='play';
  const L=run?lead():null;ring.visible=!!L;if(L){ring.position.x=L.o.position.x;const s=1+Math.sin(G.t*7)*.05;ring.scale.set(s,s,1)}
  const nt=L?L.nm:run?'':null;if(nt!==null&&$('now').textContent!==nt){$('now').textContent=nt;$('now').className=L?.dmg?'dmg':L?.gold?'gold':''}
  for(const it of G.items){const on=it===L,s=(narrow?1.35:1)*(on?1.12:.88);it.t.scale.set(2.7*s,1.35*s,1);it.t.position.y=1.5+1.35*s/2;it.t.renderOrder=on?9:5;if(it.bars){const y=1.62+1.35*s,w=1.9*s,q=Math.max(.001,it.left/it.max);it.bars.forEach((b,i)=>{b.position.y=y;b.scale.set(i?w*q:w+.1,(i?.17:.27)*s,1)})}it.o.rotation.y=calm?-.2:Math.sin(G.t*1.4+it.ph)*.38;it.o.scale.setScalar(on?1.08:1)}
- for(const f of[...G.fly]){f.t+=dt*(f.bounce?1.5:2.3);const t=Math.min(1,f.t),o=f.it.o;
-  if(o.parent===S||f.bounce){o.position.lerpVectors(f.from,f.to,t);o.position.y+=Math.sin(t*Math.PI)*(f.bounce?1.6:f.off?0:2.1);const k=1+(f.sc-1)*t;o.scale.setScalar(k);o.rotation.y+=dt*(f.right?0:7);if(f.right&&!f.off)o.rotation.x=Math.sin(t*Math.PI)*-.5;if(f.bounce)o.rotation.z+=dt*6}
+ for(const f of[...G.fly]){if(f.carry!=null){f.carry+=dt;const k=Math.min(1,f.carry/.12),o=f.it.o;o.position.set(f.from.x+(D.position.x-f.from.x)*k,f.from.y+(2.3+D.position.y-f.from.y)*k,f.from.z+(D.position.z-f.from.z)*k);o.scale.setScalar(1-.2*k);o.rotation.set(0,0,0);continue}
+  f.t+=dt*(f.bounce?1.5:f.s0?4:2.3);const t=Math.min(1,f.t),o=f.it.o;
+  if(o.parent===S||f.bounce){o.position.lerpVectors(f.from,f.to,t);o.position.y+=Math.sin(t*Math.PI)*(f.bounce?1.6:f.off?0:f.s0?.7:2.1);const s0=f.s0||1,k=s0+(f.sc-s0)*t;o.scale.setScalar(k);o.rotation.y+=dt*(f.right?0:7);if(f.right&&!f.off)o.rotation.x=Math.sin(t*Math.PI)*-.5;if(f.bounce)o.rotation.z+=dt*6}
   if(t===1){if(f.right){G.fly.splice(G.fly.indexOf(f),1);if(f.z<3){K.add(o);o.position.copy(f.to);o.rotation.set(0,rnd(-.12,.12),0);if(f.it.cell>23)o.visible=false}else S.remove(o);if(f.gain){if(!f.rush)snd.fx('good');pop(f.to,'+'+f.gain)}G.done++;hud()}
    else if(!f.bounce){f.bounce=1;f.t=0;f.from=f.to.clone();f.to=new T.Vector3(f.to.x+rnd(-1,1),-.1,6.4);pop(f.from,'Claim',true);G.done++;claim(f.it,f.z===3?where(f.it)+', not reject':where(f.it))}
    else{S.remove(o);G.fly.splice(G.fly.indexOf(f),1)}}}
  if(G.state==='play'&&G.done>=G.quota&&!G.fly.length&&!G.items.length){G.state='depart';G.t=0;G.honk=0;G.lives=Math.min(5,G.lives+1);$('now').textContent='Doors closed';snd.fx('door');hud()}
  /* worker */
- const post=narrow?5.9:7.6,wx=L?clamp(L.o.position.x+1.45,-6.6,post):st==='title'?-1.7:post,dx=wx-D.position.x;D.position.x+=dx*Math.min(1,dt*(st==='title'?7:17));const mv=Math.min(1,Math.abs(dx)*1.5);toss=Math.max(0,toss-dt*3.4);
- legs.forEach((l,i)=>l.rotation.x=Math.sin(G.t*13+i*Math.PI)*.55*mv);D.rotation.y=clamp(dx,-1,1)*.7;arms.forEach((a,i)=>{const s=i?1:-1;a.rotation.x=toss>0?-2.9*Math.sin(toss*Math.PI):-.75+Math.sin(G.t*3+i)*.08;a.rotation.z=st==='title'&&i?2.5+Math.sin(G.t*6)*.3:s*.12});
+ const post=narrow?5.9:7.6,wx=L?clamp(L.o.position.x+1.45,-6.6,post):st==='title'?-1.7:post,job=G.run;let dx=wx-D.position.x,mv;
+ if(job){job.t+=dt;const u=Math.min(1,job.t/job.dur);dx=job.to-job.from;D.position.x=job.from+dx*u*(2-u);mv=u<1?1:0;if(u===1&&job.f.carry!=null)letGo(job.f);if(job.t>job.dur+.12)G.run=null}
+ else{D.position.x+=dx*Math.min(1,dt*(st==='title'?7:14));mv=Math.min(1,Math.abs(dx)*1.5)}toss=Math.max(0,toss-dt*3.4);
+ legs.forEach((l,i)=>l.rotation.x=Math.sin(G.t*(run?24:13)+i*Math.PI)*.75*mv);D.rotation.y=clamp(dx,-1,1)*.7;arms.forEach((a,i)=>{const s=i?1:-1;a.rotation.x=job&&job.f.carry!=null?-2.95:toss>0?-2.9*Math.sin(toss*Math.PI):-.75+Math.sin(G.t*3+i)*.08;a.rotation.z=st==='title'&&i?2.5+Math.sin(G.t*6)*.3:s*.12});
  D.position.y=calm?0:Math.abs(Math.sin(G.t*13))*.05*mv;
  mist.forEach(s=>{const q=(s.userData.o+G.t*.16)%1,a=s.userData.o*50;s.position.set(ZX[0]+Math.sin(a)*1.5,1.65-q*.5,-.9+q*1.1);s.scale.setScalar(.9+q*.8);s.material.opacity=G.door*.4*Math.sin(q*Math.PI)});
  clouds.forEach((c,i)=>{if(!calm){c.position.x+=dt*.35;if(c.position.x>80)c.position.x=-80}});
