@@ -433,7 +433,9 @@ function step(dt){G.t+=dt;const st=G.state,run=st==='play';
  if(st==='depart'){if(G.t<.7)G.door=Math.max(0,1-G.t/.6);else{if(!G.honk){G.honk=1;snd.fx('horn');snd.fx('engine')}G.truckX-=dt*(G.t-.6)*13;if(G.t>2.9){G.state='done';snd.fx('win');card(false)}}}
  const px=K.position.x;K.position.x=G.truckX;wheels.forEach(w=>w.rotation.z-=(G.truckX-px)/.62);if(!calm)K.position.y=Math.abs(G.truckX)>.3?Math.sin(G.t*22)*.02:0;
  doors.forEach(d=>{d.scale.y=Math.max(.02,1-G.door);d.position.y=4.17-1.375*d.scale.y;d.visible=G.door<.99});
- const v=run?G.v:st==='title'&&!calm?.6:0;beltT.offset.x+=v*dt/((X0-X1+1)/9);
+ /* nothing to grab: run the belt faster until the next case is in view, then back to this truck's speed */
+ const idle=run&&!G.items.some(i=>i.o.position.x<(narrow?6.7:X0-.9))&&(G.items.length||G.spawned<G.quota);G.feed=idle?Math.min(2.6,(G.feed||1)+dt*9):1;
+ const v=run?G.v*G.feed:st==='title'&&!calm?.6:0;beltT.offset.x+=v*dt/((X0-X1+1)/9);
  if(st==='title'&&!calm)show.forEach(o=>{o.position.x-=v*dt;if(o.position.x<X1+.3)o.position.x+=2.3*7});
  if(run){const sp=(narrow?3.2:2.75)+G.v*.1;G.gap+=v*dt;if(G.spawned<G.quota&&G.gap>=sp){G.gap=0;spawn()}
   for(const it of[...G.items]){it.o.position.x-=v*dt;if(it.gold&&!it.seen&&it.o.position.x<X0-.9){it.seen=1;snd.fx('goldin');say('Gold case: sort it right to win back a claim',true)}if(it.glow){const k=calm?3:3+Math.sin(G.t*6)*.3;it.glow.scale.set(k,k,1)}if(it.rush&&it.o.position.x<X0-.9){if(it.left===it.max)snd.fx('rushin');it.left-=dt;if(it.left<=0){it.rush=false;unrush(it);it.t.material=tag(it.p[0],'plain')}}if(it.o.position.x<X1){G.items.splice(G.items.indexOf(it),1);it.o.remove(it.t);if(G.sel===it)G.sel=null;
@@ -448,7 +450,7 @@ function step(dt){G.t+=dt;const st=G.state,run=st==='play';
    else{S.remove(o);G.fly.splice(G.fly.indexOf(f),1)}}}
  if(G.state==='play'&&G.done>=G.quota&&!G.fly.length&&!G.items.length){G.state='depart';G.t=0;G.honk=0;G.lives=Math.min(5,G.lives+1);$('now').textContent='Doors closed';snd.fx('door');hud()}
  /* worker */
- const wx=L?clamp(L.o.position.x+1.45,-6.6,8.2):st==='title'?-1.7:3,dx=wx-D.position.x;D.position.x+=dx*Math.min(1,dt*7);const mv=Math.min(1,Math.abs(dx)*1.5);toss=Math.max(0,toss-dt*3.4);
+ const post=narrow?5.9:7.6,wx=L?clamp(L.o.position.x+1.45,-6.6,post):st==='title'?-1.7:post,dx=wx-D.position.x;D.position.x+=dx*Math.min(1,dt*(st==='title'?7:17));const mv=Math.min(1,Math.abs(dx)*1.5);toss=Math.max(0,toss-dt*3.4);
  legs.forEach((l,i)=>l.rotation.x=Math.sin(G.t*13+i*Math.PI)*.55*mv);D.rotation.y=clamp(dx,-1,1)*.7;arms.forEach((a,i)=>{const s=i?1:-1;a.rotation.x=toss>0?-2.9*Math.sin(toss*Math.PI):-.75+Math.sin(G.t*3+i)*.08;a.rotation.z=st==='title'&&i?2.5+Math.sin(G.t*6)*.3:s*.12});
  D.position.y=calm?0:Math.abs(Math.sin(G.t*13))*.05*mv;
  mist.forEach(s=>{const q=(s.userData.o+G.t*.16)%1,a=s.userData.o*50;s.position.set(ZX[0]+Math.sin(a)*1.5,1.65-q*.5,-.9+q*1.1);s.scale.setScalar(.9+q*.8);s.material.opacity=G.door*.4*Math.sin(q*Math.PI)});
@@ -479,7 +481,7 @@ for(const e of['touchend','pointerup','keydown'])addEventListener(e,()=>{if(snd.
 title();await progress(93,'Turning on the lights');
 step(.016);R.render(S,cam);loaded(100,'Ready');
 $('load').hidden=true;$('start').hidden=$('start').disabled=false;
-let last=performance.now();const dbg={G,step,send,lead,level,render:()=>R.render(S,cam),stop:false,info:()=>R.info.render};dbg.snd=snd;dbg.GOLD=GOLD;window.ccr=dbg;
+let last=performance.now();const dbg={G,step,send,lead,level,D,render:()=>R.render(S,cam),stop:false,info:()=>R.info.render};dbg.snd=snd;dbg.GOLD=GOLD;window.ccr=dbg;
 requestAnimationFrame(function loop(n){if(!dbg.stop){const dt=Math.min(.05,(n-last)/1000);last=n;step(dt);R.render(S,cam)}requestAnimationFrame(loop)});
 }
 const ready=document.fonts?Promise.race([Promise.all(['800','700'].map(w=>document.fonts.load(w+' 60px "Barlow Condensed"'))),new Promise(r=>setTimeout(r,2500))]):Promise.resolve();
